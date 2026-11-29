@@ -1,0 +1,172 @@
+(function () {
+	var SETTINGS = {
+		endpoint:
+			'https://script.google.com/macros/s/AKfycbznQmKHpKtUA-4UdpSK5stswzy5YZd8FR6YVZgSBkRw5yOP4bmlWKsRjgOW9Mv5x4uW/exec',
+		seats: 20,
+		closes: '2027-01-14T23:59:59+01:00',
+		closedText: 'Registration closed on January 14th, 2027.',
+	};
+
+	var form = document.getElementById('reg-form');
+	var notice = document.getElementById('reg-notice');
+	var status = document.getElementById('reg-status');
+	var rows = document.getElementById('reg-rows');
+	var count = document.getElementById('reg-count');
+	var listStatus = document.getElementById('reg-empty');
+	var section = document.getElementById('register');
+
+	var endpoint = (SETTINGS.endpoint || '').trim();
+	var DEMO = !/^https?:\/\//.test(endpoint);
+	var DEMO_KEY = 'mcr_registrations_preview';
+
+	function showNotice(text) {
+		notice.textContent = text;
+		notice.hidden = false;
+	}
+
+	var now = Date.now();
+	if (now > Date.parse(SETTINGS.closes)) {
+		showNotice(SETTINGS.closedText);
+	} else {
+		form.hidden = false;
+		if (DEMO) {
+			showNotice(
+				'Preview mode: registrations are only saved in this browser until the spreadsheet is connected.',
+			);
+			notice.classList.add('notice-preview');
+		}
+	}
+
+	function esc(s) {
+		return String(s).replace(/[&<>"]/g, function (c) {
+			return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
+		});
+	}
+
+	function demoRows() {
+		try {
+			return JSON.parse(localStorage.getItem(DEMO_KEY)) || [];
+		} catch (e) {
+			return [];
+		}
+	}
+
+	function render(d) {
+		var players = (d && d.players) || [];
+		count.textContent = players.length;
+		rows.innerHTML = players
+			.map(function (p, i) {
+				var paid = p.paid === true;
+				return (
+					'<tr><td>' + (i + 1) + '</td><td>' + esc(p.name) + '</td><td><span class="state ' +
+					(paid ? 'state-paid">Confirmed' : 'state-unpaid">Awaiting payment') + '</span></td></tr>'
+				);
+			})
+			.join('');
+		listStatus.textContent = players.length ? '' : 'No one has registered yet.';
+		listStatus.hidden = !!players.length;
+	}
+
+	function jsonp(url) {
+		return new Promise(function (resolve, reject) {
+			var cb = '__mcr_' + Math.random().toString(36).slice(2);
+			var s = document.createElement('script');
+			var timer = setTimeout(function () {
+				done(false, new Error('timeout'));
+			}, 9000);
+			function done(ok, data) {
+				clearTimeout(timer);
+				try {
+					delete window[cb];
+				} catch (e) {}
+				s.remove();
+				ok ? resolve(data) : reject(data);
+			}
+			window[cb] = function (data) {
+				done(true, data);
+			};
+			s.onerror = function () {
+				done(false, new Error('network'));
+			};
+			s.src = url + (url.indexOf('?') > -1 ? '&' : '?') + 'callback=' + cb;
+			document.body.appendChild(s);
+		});
+	}
+
+	function load() {
+		if (DEMO) {
+			render({ players: demoRows() });
+			return;
+		}
+		jsonp(endpoint + '?list=1')
+			.then(render)
+			.catch(function () {
+				if (!rows.children.length) {
+					listStatus.hidden = false;
+					listStatus.textContent = 'The list of registered players could not be loaded. Registering still works.';
+				}
+			});
+	}
+
+	function setStatus(text, isError) {
+		status.textContent = text;
+		status.classList.toggle('form-status-error', !!isError);
+	}
+
+	form.addEventListener('submit', function (e) {
+		e.preventDefault();
+		var data = new FormData(form);
+		var name = String(data.get('name') || '').trim().slice(0, 60);
+		var email = String(data.get('email') || '').trim();
+		var notes = String(data.get('notes') || '').trim().slice(0, 400);
+		if (!name || !email) {
+			setStatus('Enter your name and email to register.', true);
+			(name ? form.email : form.name).focus();
+			return;
+		}
+		if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+			setStatus('Enter a valid email address, like name@example.com.', true);
+			form.email.focus();
+			return;
+		}
+		var button = form.querySelector('[type=submit]');
+		button.disabled = true;
+		setStatus('Registering…');
+		var payload = { name: name, email: email, notes: notes };
+		var request = DEMO
+			? new Promise(function (resolve) {
+					var list = demoRows();
+					list.push({ name: name, paid: false });
+					localStorage.setItem(DEMO_KEY, JSON.stringify(list));
+					resolve();
+				})
+			: fetch(endpoint, { method: 'POST', mode: 'no-cors', body: JSON.stringify(payload) });
+		request
+			.then(function () {
+				form.reset();
+				setStatus('Thank you! You’re now registered! Remember to pay the registration fee to confirm your seat');
+				setTimeout(load, DEMO ? 0 : 1200);
+			})
+			.catch(function () {
+				setStatus('Registration failed. Check your connection and try again, or email tigermahjong@gmail.com.', true);
+			})
+			.finally(function () {
+				button.disabled = false;
+			});
+	});
+
+	if ('IntersectionObserver' in window && section) {
+		var io = new IntersectionObserver(
+			function (entries) {
+				if (entries[0].isIntersecting) {
+					io.disconnect();
+					load();
+				}
+			},
+			{ rootMargin: '400px' },
+		);
+		io.observe(section);
+	} else {
+		load();
+	}
+})();
