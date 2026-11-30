@@ -15,6 +15,9 @@
 		setOpen(list.hidden);
 		if (!list.hidden) list.querySelector('a').focus();
 	});
+	list.addEventListener('click', function (e) {
+		if (e.target.closest('a')) setOpen(false);
+	});
 	document.addEventListener('click', function (e) {
 		if (!menu.contains(e.target)) setOpen(false);
 	});

@@ -13,6 +13,7 @@
 	var rows = document.getElementById('reg-rows');
 	var count = document.getElementById('reg-count');
 	var listStatus = document.getElementById('reg-empty');
+	var table = document.getElementById('reg-table');
 	var section = document.getElementById('register');
 
 	var endpoint = (SETTINGS.endpoint || '').trim();
@@ -37,12 +38,6 @@
 		}
 	}
 
-	function esc(s) {
-		return String(s).replace(/[&<>"]/g, function (c) {
-			return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
-		});
-	}
-
 	function demoRows() {
 		try {
 			return JSON.parse(localStorage.getItem(DEMO_KEY)) || [];
@@ -51,18 +46,30 @@
 		}
 	}
 
+	function cell(text) {
+		var td = document.createElement('td');
+		td.textContent = text;
+		return td;
+	}
+
 	function render(d) {
 		var players = (d && d.players) || [];
 		count.textContent = players.length;
-		rows.innerHTML = players
-			.map(function (p, i) {
+		rows.replaceChildren.apply(
+			rows,
+			players.map(function (p, i) {
 				var paid = p.paid === true;
-				return (
-					'<tr><td>' + (i + 1) + '</td><td>' + esc(p.name) + '</td><td><span class="state ' +
-					(paid ? 'state-paid">Confirmed' : 'state-unpaid">Awaiting payment') + '</span></td></tr>'
-				);
-			})
-			.join('');
+				var state = document.createElement('span');
+				state.className = 'state ' + (paid ? 'state-paid' : 'state-unpaid');
+				state.textContent = paid ? 'Confirmed' : 'Awaiting payment';
+				var status = document.createElement('td');
+				status.appendChild(state);
+				var tr = document.createElement('tr');
+				tr.append(cell(i + 1), cell(String(p.name)), status);
+				return tr;
+			}),
+		);
+		table.hidden = !players.length;
 		listStatus.textContent = players.length ? '' : 'No one has registered yet.';
 		listStatus.hidden = !!players.length;
 	}
