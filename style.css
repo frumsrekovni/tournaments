@@ -442,6 +442,23 @@ h2 {
 	color: var(--muted);
 }
 
+.waitlist {
+	margin-top: 2rem;
+}
+
+.waitlist h3 {
+	margin: 0 0 0.35rem;
+	font-stretch: 125%;
+	font-weight: 800;
+	font-size: 1.2rem;
+}
+
+.waitlist-note {
+	margin: 0 0 0.75rem;
+	color: var(--muted);
+	font-size: 0.95rem;
+}
+
 .footer {
 	padding: clamp(3rem, 7vw, 4rem) 0 calc(3rem + env(safe-area-inset-bottom, 0px));
 	background: var(--ink);

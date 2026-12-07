@@ -14,7 +14,12 @@
 	var count = document.getElementById('reg-count');
 	var listStatus = document.getElementById('reg-empty');
 	var table = document.getElementById('reg-table');
+	var waitBox = document.getElementById('waitlist');
+	var waitRows = document.getElementById('wait-rows');
+	var waitCount = document.getElementById('reg-wait-count');
+	var fullNotice = document.getElementById('reg-full');
 	var section = document.getElementById('register');
+	var lastPlayers = null;
 
 	var endpoint = (SETTINGS.endpoint || '').trim();
 	var DEMO = !/^https?:\/\//.test(endpoint);
@@ -54,10 +59,14 @@
 
 	function render(d) {
 		var players = (d && d.players) || [];
-		count.textContent = players.length;
+		var seated = players.slice(0, SETTINGS.seats);
+		var waiting = players.slice(SETTINGS.seats);
+		lastPlayers = players;
+		count.textContent = seated.length;
+		waitCount.textContent = waiting.length ? ', ' + waiting.length + ' on the waitlist' : '';
 		rows.replaceChildren.apply(
 			rows,
-			players.map(function (p, i) {
+			seated.map(function (p, i) {
 				var paid = p.paid === true;
 				var state = document.createElement('span');
 				state.className = 'state ' + (paid ? 'state-paid' : 'state-unpaid');
@@ -69,9 +78,34 @@
 				return tr;
 			}),
 		);
+		waitRows.replaceChildren.apply(
+			waitRows,
+			waiting.map(function (p, i) {
+				var tr = document.createElement('tr');
+				tr.append(cell(i + 1), cell(String(p.name)));
+				return tr;
+			}),
+		);
+		waitBox.hidden = !waiting.length;
+		var full = players.length >= SETTINGS.seats;
+		fullNotice.hidden = !full || form.hidden;
+		form.querySelector('[type=submit]').textContent = full ? 'Join the waitlist' : 'Register';
 		table.hidden = !players.length;
 		listStatus.textContent = players.length ? '' : 'No one has registered yet.';
 		listStatus.hidden = !!players.length;
+	}
+
+	function placeOf(name, players) {
+		for (var i = players.length - 1; i >= 0; i--) {
+			if (String(players[i].name).trim() === name) return i;
+		}
+		return -1;
+	}
+
+	function wait(ms) {
+		return new Promise(function (resolve) {
+			setTimeout(resolve, ms);
+		});
 	}
 
 	function jsonp(url) {
@@ -102,16 +136,21 @@
 
 	function load() {
 		if (DEMO) {
-			render({ players: demoRows() });
-			return;
+			var d = { players: demoRows() };
+			render(d);
+			return Promise.resolve(d);
 		}
-		jsonp(endpoint + '?list=1')
-			.then(render)
+		return jsonp(endpoint + '?list=1')
+			.then(function (d) {
+				render(d);
+				return d;
+			})
 			.catch(function () {
 				if (!rows.children.length) {
 					listStatus.hidden = false;
 					listStatus.textContent = 'The list of registered players could not be loaded. Registering still works.';
 				}
+				return null;
 			});
 	}
 
@@ -140,6 +179,7 @@
 		button.disabled = true;
 		setStatus('Registering…');
 		var payload = { name: name, email: email, notes: notes };
+		var before = lastPlayers ? lastPlayers.length : null;
 		var request = DEMO
 			? new Promise(function (resolve) {
 					var list = demoRows();
@@ -151,8 +191,21 @@
 		request
 			.then(function () {
 				form.reset();
-				setStatus('Thank you! You’re now registered! Remember to pay the registration fee to confirm your seat');
-				setTimeout(load, DEMO ? 0 : 1200);
+				return wait(DEMO ? 0 : 1200)
+					.then(load)
+					.then(function (d) {
+						var index = d ? placeOf(name, d.players || []) : -1;
+						if (index === -1 && before !== null) index = before;
+						if (index >= SETTINGS.seats) {
+							setStatus(
+								'Thank you! You’re on the waitlist as number ' +
+									(index - SETTINGS.seats + 1) +
+									'. Please don’t pay yet. We’ll email you if a seat opens up.',
+							);
+						} else {
+							setStatus('Thank you! You’re now registered! Remember to pay the registration fee to confirm your seat');
+						}
+					});
 			})
 			.catch(function () {
 				setStatus('Registration failed. Check your connection and try again, or email tigermahjong@gmail.com.', true);

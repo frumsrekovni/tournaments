@@ -170,7 +170,7 @@
 								</p>
 							</dd>
 						</div>
-						<div><dt>Seats</dt><dd>20 players</dd></div>
+						<div><dt>Seats</dt><dd>20 players. When all seats are taken, new registrations join a waitlist.</dd></div>
 						<div>
 							<dt>Registration</dt>
 							<dd>
@@ -237,6 +237,7 @@
 					<div class="register">
 						<div class="register-form">
 							<p class="notice" id="reg-notice" hidden></p>
+							<p class="notice" id="reg-full" hidden>All 20 seats are taken. You can still register to join the waitlist.</p>
 							<form id="reg-form" novalidate hidden>
 								<div class="field">
 									<label for="reg-name">Name</label>
@@ -257,7 +258,7 @@
 							</form>
 						</div>
 						<div class="register-list">
-							<p class="seat-count"><strong id="reg-count">–</strong> of 20 seats taken</p>
+							<p class="seat-count"><strong id="reg-count">–</strong> of 20 seats taken<span id="reg-wait-count"></span></p>
 							<table class="players" id="reg-table" hidden>
 								<caption class="sr-only">Registered players and payment status</caption>
 								<thead>
@@ -266,6 +267,16 @@
 								<tbody id="reg-rows"></tbody>
 							</table>
 							<p class="list-status" id="reg-empty">Loading registered players…</p>
+							<div class="waitlist" id="waitlist" hidden>
+								<h3 id="waitlist-title">Waitlist</h3>
+								<p class="waitlist-note">If a seat opens up, the next person on the waitlist gets it. We’ll email you if it’s your turn.</p>
+								<table class="players" aria-labelledby="waitlist-title">
+									<thead>
+										<tr><th scope="col">#</th><th scope="col">Name</th></tr>
+									</thead>
+									<tbody id="wait-rows"></tbody>
+								</table>
+							</div>
 						</div>
 					</div>
 				</div>
